@@ -1,0 +1,232 @@
+= 백엔드 코드 컨벤션 (Spring Boot 기준)
+:toc: left
+:sectnums:
+
+= 1. 패키지 구조
+
+도메인 기반으로 폴더를 분리하여 유지보수성과 가독성을 높입니다.
+
+[source]
+----
+com.example.project
+├── global            // 전역 설정 (예: config, exception, util)
+├── domain
+│   ├── user
+│   │   ├── controller
+│   │   ├── service
+│   │   ├── repository
+│   │   ├── entity
+│   │   └── dto
+│   └── ...
+----
+
+= 2. 네이밍 컨벤션
+
+== 클래스 / 파일
+
+|===
+| 타입 | 명명 규칙 | 예시
+
+| Controller | PascalCase | `UserController`
+| Service Interface | PascalCase | `UserService`
+| Service 구현체 | 접미사 Impl | `UserServiceImpl`
+| Repository | `~Repository` | `UserRepository`
+| DTO | 목적 + Request/Response | `UserSignupRequest`, `UserResponseDto`
+| Entity | 단수 명사 | `User`, `Product`
+|===
+
+== 메서드
+
+동사 + 목적어 + 조건 형식으로 작성합니다.
+
+[source, java]
+----
+User findByEmail(String email);
+void updatePassword(Long userId, String newPassword);
+----
+
+= 3. 코드 스타일
+
+- 들여쓰기: 4칸
+- 중괄호 `{}`는 같은 줄에 작성
+- Import 순서: `java.*` → `javax.*` → `org.*` → `com.*`
+- 불필요한 빈 줄/주석 제거
+
+= 4. Controller 레이어
+
+- RESTful URL 사용
+- `@RestController`, `@RequestMapping` 적용
+- HTTP method에 맞는 Mapping 사용
+
+[source, java]
+----
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+
+    @PostMapping("/signup")
+    public ResponseEntity<UserResponseDto> signup(@RequestBody UserSignupRequest request) {
+        ...
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<UserResponseDto> getUser(@PathVariable Long id) {
+        ...
+    }
+}
+----
+
+= 5. Service 레이어
+
+- 비즈니스 로직 중심
+- `@Transactional` 사용
+- 구현체는 `Impl` 접미사
+
+[source, java]
+----
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class UserServiceImpl implements UserService {
+    ...
+}
+----
+
+= 6. Exception 처리
+
+- 사용자 정의 예외 + 전역 처리
+
+[source, java]
+----
+public enum ErrorCode {
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다"),
+    INVALID_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 올바르지 않습니다");
+}
+
+public class CustomException extends RuntimeException {
+    private final ErrorCode errorCode;
+    ...
+}
+
+@ControllerAdvice
+public class GlobalExceptionHandler {
+    @ExceptionHandler(CustomException.class)
+    public ResponseEntity<ErrorResponse> handleCustomException(CustomException ex) {
+        ...
+    }
+}
+----
+
+= 7. DTO 컨벤션
+
+- Entity와 분리
+- API 요청/응답 목적에 따라 분리
+
+[source, java]
+----
+public class UserSignupRequest {
+    @NotBlank
+    private String email;
+
+    @NotBlank
+    private String password;
+}
+----
+
+= 8. Entity 컨벤션
+
+- `@Entity`, `@Table` 명시
+- `@Column(name = "...")`으로 DB 컬럼 이름 명시
+- 연관관계 매핑 명확히
+
+[source, java]
+----
+@Entity
+@Table(name = "users")
+public class User {
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    @Column(name = "user_email", nullable = false, unique = true)
+    private String email;
+
+    @OneToMany(mappedBy = "user")
+    private List<Order> orders;
+}
+----
+
+= 9. 트랜잭션 처리
+
+- 서비스 레이어에 `@Transactional` 적용
+- 읽기 전용일 경우 `@Transactional(readOnly = true)`
+
+[source, java]
+----
+@Transactional(readOnly = true)
+public UserResponseDto findById(Long id) {
+    ...
+}
+----
+
+= 10. 주석 및 JavaDoc
+
+- 메서드 위에 JavaDoc 형식으로 설명 작성
+
+[source, java]
+----
+/**
+ * 사용자 이메일로 사용자 조회
+ * @param email 사용자 이메일
+ * @return 사용자 정보 DTO
+ */
+public UserResponseDto findByEmail(String email) {
+    ...
+}
+----
+
+= 11. 유틸 / 공통 클래스
+
+- 객체 생성 방지: `private` 생성자
+- `final` 클래스 + `static` 메서드
+
+[source, java]
+----
+public final class DateUtils {
+    private DateUtils() {}
+
+    public static String formatDate(LocalDateTime time) {
+        ...
+    }
+}
+----
+
+= 12. 로그 출력
+
+- `@Slf4j` 사용
+- 민감 정보 제외
+
+[source, java]
+----
+log.info("사용자 로그인 요청: email = {}", email);
+----
+
+= 13. 테스트 네이밍
+
+- `기능_상황_기대결과` 형식
+
+[source, java]
+----
+@Test
+void signup_이미_존재하는_이메일이면_예외발생() {
+    ...
+}
+----
+
+= 14. 기타 권장사항
+
+- Magic Number, String 지양 → 상수화
+- Optional 적극 활용
+- ResponseEntity에는 HTTP 상태코드 명시
+- 유효성 검사는 DTO에서 처리
+
