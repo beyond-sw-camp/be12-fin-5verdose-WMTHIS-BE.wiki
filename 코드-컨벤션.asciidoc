@@ -1,6 +1,5 @@
 = 백엔드 코드 컨벤션 (Spring Boot 기준)
-:toc: left
-:sectnums:
+
 
 = 1. 패키지 구조
 
